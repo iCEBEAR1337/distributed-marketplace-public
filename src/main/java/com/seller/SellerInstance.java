@@ -12,14 +12,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.logging.Formatter;
 
 public class SellerInstance {
-    private static final int MIN_STOCK = 0;
-    private static final int MAX_STOCK = 5;
+        private static final int MAX_STOCK = 5;
     private static final int REFRESH_INTERVAL_MS = 10000; // 10 Sekunden
     private Timer inventoryTimer;
 
     private static final Logger LOGGER = Logger.getLogger(SellerInstance.class.getName());
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
-    private static final int SIMULATED_CRASH_PROBABILITY = 10; // 10%
 
     private final String sellerId;
     private final int port;

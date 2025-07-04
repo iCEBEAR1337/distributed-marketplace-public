@@ -18,11 +18,7 @@ public class ProductRequest {
         this.action = action;
     }
 
-    public ProductRequest() {
-
-    }
-
-    @Override
+      @Override
     public String toString() {
         return "ProductRequest{" +
                 "orderId='" + orderId + '\'' +

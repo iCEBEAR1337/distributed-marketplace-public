@@ -1,6 +1,5 @@
 package com.common;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
@@ -28,14 +27,6 @@ public class ConfigurationManager {
         return Math.max(0, Math.round(random.nextGaussian() * stddev + mean));
     }
 
-    // Order Generator Konfiguration
-    public static long getNextOrderDelay() {
-        return getNormalDistributionValue(
-                getLongProperty("order.arrival.mean.delay.ms"),
-                getLongProperty("order.arrival.stddev.ms")
-        );
-    }
-
     // Seller Processing Konfiguration
     public static long getProcessingTime() {
         return getNormalDistributionValue(
@@ -57,20 +48,8 @@ public class ConfigurationManager {
         return random.nextDouble() * 100 < getDoubleProperty("seller.probability.simulated.crash");
     }
 
-    public static boolean willBeSuccessful() {
-        return random.nextDouble() * 100 < getDoubleProperty("seller.probability.success");
-    }
-
     public static boolean hasNoStock() {
         return random.nextDouble() * 100 < getDoubleProperty("seller.probability.no.stock");
-    }
-
-    // Stock Konfiguration
-    public static int getInitialStock() {
-        return random.nextInt(
-                getIntProperty("seller.initial.stock.max") -
-                        getIntProperty("seller.initial.stock.min") + 1) +
-                getIntProperty("seller.initial.stock.min");
     }
 
     public static long getRefreshInterval() {
