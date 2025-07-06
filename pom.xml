@@ -15,7 +15,6 @@
     </properties>
 
     <dependencies>
-        <!-- NUR JeroMQ: ZeroMQ für Java -->
         <dependency>
             <groupId>org.zeromq</groupId>
             <artifactId>jeromq</artifactId>
