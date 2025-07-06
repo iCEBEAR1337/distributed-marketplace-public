@@ -1,15 +1,8 @@
 package com.common;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 public class ProductRequest {
-    @JsonProperty
     public String orderId;
-
-    @JsonProperty
     public String productId;
-
-    @JsonProperty
     public String action;
 
     public ProductRequest(String orderId, String productId, String action) {
@@ -18,7 +11,7 @@ public class ProductRequest {
         this.action = action;
     }
 
-      @Override
+    @Override
     public String toString() {
         return "ProductRequest{" +
                 "orderId='" + orderId + '\'' +

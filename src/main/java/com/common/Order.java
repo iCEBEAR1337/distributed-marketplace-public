@@ -1,7 +1,5 @@
 package com.common;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 public class Order {
@@ -10,14 +8,10 @@ public class Order {
     private final List<String> productIds;
 
     // Constructor
-    @JsonCreator
-    public Order(
-            @JsonProperty("orderId") String orderId,
-            @JsonProperty("productIds") List<String> productIds) {
+    public Order(String orderId, List<String> productIds) {
         this.orderId = orderId;
         this.productIds = productIds;
     }
-
 
     // Getter für Gson
     public String getOrderId() {

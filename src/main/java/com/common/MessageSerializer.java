@@ -10,18 +10,18 @@ public class MessageSerializer {
 
     public static String serialize(ProductRequest request) {
         return String.join(FIELD_SEPARATOR,
-            request.orderId,
-            request.productId,
-            request.action
+                request.orderId,
+                request.productId,
+                request.action
         );
     }
-    
+
     public static String serialize(ProductResponse response) {
         return String.join(FIELD_SEPARATOR,
-            response.orderId,
-            response.productId,
-            String.valueOf(response.success),
-            response.message
+                response.orderId,
+                response.productId,
+                String.valueOf(response.success),
+                response.message
         );
     }
 
@@ -55,17 +55,17 @@ public class MessageSerializer {
         }
         return new ProductRequest(parts[0], parts[1], parts[2]);
     }
-    
+
     public static ProductResponse deserializeResponse(String data) {
         String[] parts = data.split(Pattern.quote(FIELD_SEPARATOR));
         if (parts.length != 4) {
             throw new IllegalArgumentException("Ungültiges Response-Format");
         }
         return new ProductResponse(
-            parts[0],
-            parts[1],
-            Boolean.parseBoolean(parts[2]),
-            parts[3]
+                parts[0],
+                parts[1],
+                Boolean.parseBoolean(parts[2]),
+                parts[3]
         );
     }
 }

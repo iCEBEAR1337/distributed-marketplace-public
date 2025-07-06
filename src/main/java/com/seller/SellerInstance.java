@@ -142,21 +142,21 @@ public class SellerInstance {
         inventory.put("pumpkin", 1);
         inventory.put("socks", 1);
 
-        LOGGER.info(String.format("""
-                        
-                        ╔════════════════════════════════════════════════════
-                        ║ Verkäufer %s - Initialer Bestand:
-                        ║ %s
-                        ╚════════════════════════════════════════════════════
-                        """,
+        LOGGER.info(String.format("Verkäufer %s - Initialer Bestand: %s",
                 sellerId,
                 formatInventory()));
     }
 
     private String formatInventory() {
-        return inventory.entrySet().stream()
-                .map(e -> String.format("║ - %s: %d", e.getKey(), e.getValue()))
-                .reduce("", (a, b) -> a + "\n" + b);
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : inventory.entrySet()) {
+            sb.append(e.getKey()).append(":").append(e.getValue()).append(", ");
+        }
+        // Entferne letztes Komma und Leerzeichen
+        if (sb.length() > 2) {
+            sb.setLength(sb.length() - 2);
+        }
+        return sb.toString();
     }
 
     public void start() {
