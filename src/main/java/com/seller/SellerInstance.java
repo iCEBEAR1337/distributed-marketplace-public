@@ -210,64 +210,32 @@ public class SellerInstance {
 
 
     private void logRequest(ProductRequest request) {
-        LOGGER.info(String.format("""
-                        
-                        ╔════════════════════════════════════════════════════
-                        ║ Neue Anfrage bei Verkäufer: %s
-                        ║ Aktion: %s
-                        ║ Bestellnummer: %s
-                        ║ Produkt: %s
-                        ╚════════════════════════════════════════════════════
-                        """,
-                sellerId,
-                request.action,
-                request.orderId,
-                request.productId));
+        LOGGER.info(String.format("Neue Anfrage bei Verkäufer %s: Aktion=%s, Bestellung=%s, Produkt=%s",
+                sellerId, request.action, request.orderId, request.productId));
     }
 
     private void logResponse(ProductResponse response) {
-        LOGGER.info(String.format("""
-                        
-                        ╔════════════════════════════════════════════════════
-                        ║ Antwort von Verkäufer: %s
-                        ║ Bestellnummer: %s
-                        ║ Produkt: %s
-                        ║ Status: %s
-                        ║ Nachricht: %s
-                        ║ Aktueller Bestand:
-                        %s
-                        ╚════════════════════════════════════════════════════
-                        """,
+        LOGGER.info(String.format("Antwort von Verkäufer %s: Bestellung=%s, Produkt=%s, Status=%s, Nachricht=%s",
                 sellerId,
                 response.orderId,
                 response.productId,
                 response.success ? "ERFOLGREICH" : "FEHLGESCHLAGEN",
-                response.message,
-                formatInventory()));
+                response.message));
+        LOGGER.info(String.format("Aktueller Bestand: %s", formatInventory()));
     }
 
     private ProductResponse processRequest(ProductRequest request) {
         // Simuliere Nachrichtenverlust
         if (!ConfigurationManager.willReceiveMessage()) {
-            LOGGER.warning(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ SIMULIERTER FEHLER: Nachrichtenverlust
-                ║ Verkäufer: %s
-                ║ Nachricht wurde "nicht empfangen"
-                ╚════════════════════════════════════════════════════
-                """, sellerId));
+            LOGGER.warning(String.format("SIMULIERTER FEHLER: Nachrichtenverlust bei Verkäufer %s - Nachricht wurde 'nicht empfangen'",
+                    sellerId));
             return null;
         }
 
         // Simuliere Crash
         if (ConfigurationManager.willSimulateCrash()) {
-            LOGGER.warning(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ SIMULIERTER FEHLER: System Crash
-                ║ Verkäufer: %s  
-                ║ Nachricht empfangen aber System "abgestürzt"
-                ╚════════════════════════════════════════════════════
-                """, sellerId));
+            LOGGER.warning(String.format("SIMULIERTER FEHLER: System Crash bei Verkäufer %s - Nachricht empfangen aber System 'abgestürzt'",
+                    sellerId));
             return null;
         }
 
@@ -289,14 +257,8 @@ public class SellerInstance {
 
         // Simuliere fehlende Bestätigung
         if (ConfigurationManager.willProcessWithoutConfirm()) {
-            LOGGER.warning(String.format("""
-                
-                ╔════════════════════════════════════════════════════
-                ║ SIMULIERTER FEHLER: Keine Bestätigung
-                ║ Verkäufer: %s
-                ║ Anfrage wurde verarbeitet aber Antwort "verloren"
-                ╚════════════════════════════════════════════════════
-                """, sellerId));
+            LOGGER.warning(String.format("SIMULIERTER FEHLER: Keine Bestätigung von Verkäufer %s - Anfrage verarbeitet aber Antwort 'verloren'",
+                    sellerId));
             return null;
         }
 
@@ -316,15 +278,7 @@ public class SellerInstance {
     private ProductResponse handleReservation(ProductRequest request) {
         // SIMULIERTER FEHLER: Technisches Problem beim Bestandszugriff
         if (ConfigurationManager.hasNoStock()) {
-            LOGGER.warning(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ SIMULIERTER FEHLER bei Verkäufer %s
-                ║ Typ: Technischer Fehler (Bestandssystem nicht verfügbar)
-                ║ Produkt: %s
-                ║ Tatsächlicher Bestand: %d
-                ║ Fehler wird simuliert gemäß Konfiguration
-                ╚════════════════════════════════════════════════════
-                """,
+            LOGGER.warning(String.format("SIMULIERTER FEHLER bei Verkäufer %s: Technischer Fehler - Bestandssystem nicht verfügbar für Produkt %s (tatsächlicher Bestand: %d)",
                     sellerId,
                     request.productId,
                     inventory.getOrDefault(request.productId, 0)));
@@ -337,14 +291,7 @@ public class SellerInstance {
         int stock = inventory.getOrDefault(request.productId, 0);
         if (stock > 0) {
             inventory.put(request.productId, stock - 1);
-            LOGGER.info(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ ERFOLGREICHE RESERVIERUNG bei Verkäufer %s
-                ║ Produkt: %s
-                ║ Bestand vorher: %d
-                ║ Bestand nachher: %d
-                ╚════════════════════════════════════════════════════
-                """,
+            LOGGER.info(String.format("ERFOLGREICHE RESERVIERUNG bei Verkäufer %s: Produkt=%s, Bestand=%d->%d",
                     sellerId,
                     request.productId,
                     stock,
@@ -353,15 +300,7 @@ public class SellerInstance {
             return new ProductResponse(request.orderId, request.productId, true,
                     "Produkt reserviert von " + sellerId);
         } else {
-            LOGGER.warning(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ ECHTER BESTANDSFEHLER bei Verkäufer %s
-                ║ Typ: Geschäftlicher Fehler (Produkt ausverkauft)
-                ║ Produkt: %s
-                ║ Aktueller Bestand: 0
-                ║ Keine Reservierung möglich
-                ╚════════════════════════════════════════════════════
-                """,
+            LOGGER.warning(String.format("ECHTER BESTANDSFEHLER bei Verkäufer %s: Produkt %s ausverkauft (Bestand=0)",
                     sellerId,
                     request.productId));
 

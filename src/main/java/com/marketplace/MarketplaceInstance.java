@@ -157,13 +157,7 @@ public class MarketplaceInstance {
             return;
         }
 
-        LOGGER.info(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ Marktplatz %s startet
-                ║ Bind-Adresse: %s
-                ║ Verfügbare Verkäufer: %s
-                ╚════════════════════════════════════════════════════
-                """,
+        LOGGER.info(String.format("Marktplatz %s startet - Bind-Adresse: %s, Verfügbare Verkäufer: [%s]",
                 name, bindAddress, String.join(", ", sellerAddresses)));
 
         try (ZContext context = new ZContext()) {
@@ -192,13 +186,8 @@ public class MarketplaceInstance {
                 return;
             }
 
-            LOGGER.info(String.format("""
-                ╔════════════════════════════════════════════════════
-                ║ Neue Bestellung eingegangen bei Marktplatz: %s
-                ║ Bestellnummer: %s
-                ║ Produkte: %s
-                ╚════════════════════════════════════════════════════
-                """, name, order.getOrderId(), String.join(", ", order.getProductIds())));
+            LOGGER.info(String.format("Neue Bestellung bei Marktplatz %s: Bestellnummer=%s, Produkte=[%s]",
+                    name, order.getOrderId(), String.join(", ", order.getProductIds())));
 
             // SAGA: Sammle alle Reservierungen für möglichen Rollback
             List<ProductResponse> successfulReservations = new ArrayList<>();
@@ -228,23 +217,13 @@ public class MarketplaceInstance {
             // Phase 2: SAGA Entscheidung - Commit oder Rollback
             if (allSuccessful) {
                 // Alle erfolgreich - Transaktion abschließen
-                LOGGER.info(String.format("""
-                    ╔════════════════════════════════════════════════════
-                    ║ SAGA COMMIT - Bestellung %s
-                    ║ Alle %d Produkte erfolgreich reserviert
-                    ║ Transaktion wird bestätigt
-                    ╚════════════════════════════════════════════════════
-                    """, order.getOrderId(), order.getProductIds().size()));
+                LOGGER.info(String.format("SAGA COMMIT - Bestellung %s: Alle %d Produkte erfolgreich reserviert, Transaktion bestätigt",
+                        order.getOrderId(), order.getProductIds().size()));
 
             } else {
                 // Mindestens ein Fehler - ROLLBACK aller erfolgreichen Reservierungen
-                LOGGER.warning(String.format("""
-                    ╔════════════════════════════════════════════════════
-                    ║ SAGA ROLLBACK - Bestellung %s
-                    ║ Nicht alle Produkte verfügbar
-                    ║ Storniere %d erfolgreiche Reservierungen
-                    ╚════════════════════════════════════════════════════
-                    """, order.getOrderId(), successfulReservations.size()));
+                LOGGER.warning(String.format("SAGA ROLLBACK - Bestellung %s: Nicht alle Produkte verfügbar, storniere %d erfolgreiche Reservierungen",
+                        order.getOrderId(), successfulReservations.size()));
 
                 // Compensating Transaction: Storniere alle erfolgreichen Reservierungen
                 for (ProductResponse successfulRes : successfulReservations) {
@@ -311,15 +290,7 @@ public class MarketplaceInstance {
         String status = success ? "ERFOLGREICH (COMMITTED)" : "FEHLGESCHLAGEN (ROLLED BACK)";
         long successCount = responses.values().stream().filter(r -> r.success).count();
 
-        LOGGER.info(String.format("""
-            ╔════════════════════════════════════════════════════
-            ║ SAGA Transaktions-Zusammenfassung
-            ║ Bestellnummer: %s
-            ║ Status: %s
-            ║ Produkte reserviert: %d/%d
-            ║ Ergebnis: %s
-            ╚════════════════════════════════════════════════════
-            """,
+        LOGGER.info(String.format("SAGA Zusammenfassung - Bestellung %s: Status=%s, Produkte reserviert=%d/%d, Ergebnis=%s",
                 order.getOrderId(),
                 status,
                 successCount,
