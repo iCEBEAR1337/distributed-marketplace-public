@@ -8,59 +8,27 @@ import org.zeromq.ZMQ;
 import org.zeromq.ZContext;
 import org.zeromq.SocketType;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.logging.*;
-import java.util.logging.Formatter;
 
 public class MarketplaceInstance {
     private static final Logger LOGGER = Logger.getLogger(MarketplaceInstance.class.getName());
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
     private static final int TIMEOUT_MS = 5000;
     private static final int MAX_RETRY_ATTEMPTS = 3;
 
     private final String name;
     private final String bindAddress;
     private final List<String> sellerAddresses;
-    private final Random random;
-    private volatile boolean isRunning;
-
-    static {
-        Logger rootLogger = Logger.getLogger("");
-        rootLogger.setLevel(Level.INFO);
-
-        for (Handler handler : rootLogger.getHandlers()) {
-            rootLogger.removeHandler(handler);
-        }
-
-        ConsoleHandler consoleHandler = new ConsoleHandler();
-        consoleHandler.setFormatter(new Formatter() {
-            @Override
-            public String format(LogRecord record) {
-                return String.format("[%s] %s - %s%n",
-                        LocalDateTime.now().format(TIME_FORMATTER),
-                        record.getLevel(),
-                        record.getMessage()
-                );
-            }
-        });
-        consoleHandler.setLevel(Level.INFO);
-        rootLogger.addHandler(consoleHandler);
-    }
+    private final Random random = new Random();
+    private volatile boolean isRunning = true;
 
     public MarketplaceInstance(String name, String bindAddress, List<String> sellerAddresses) {
         this.name = name;
         this.bindAddress = bindAddress;
         this.sellerAddresses = new ArrayList<>(sellerAddresses);
-        this.random = new Random();
-        this.isRunning = true;
     }
 
     private String getRandomSellerAddress() {
-        if (sellerAddresses.isEmpty()) {
-            throw new IllegalStateException("Keine Seller-Adressen verfügbar");
-        }
         return sellerAddresses.get(random.nextInt(sellerAddresses.size()));
     }
 
@@ -69,112 +37,58 @@ public class MarketplaceInstance {
             ZMQ.Socket socket = context.createSocket(SocketType.REQ);
             socket.setSendTimeOut(TIMEOUT_MS);
             socket.setReceiveTimeOut(TIMEOUT_MS);
-
-            LOGGER.info(String.format("Verbinde mit Verkäufer auf Adresse %s für Produkt %s",
-                    sellerAddress, request.productId));
-
             socket.connect(sellerAddress);
 
-            String serializedRequest = MessageSerializer.serialize(request);
-            boolean sent = socket.send(serializedRequest.getBytes(ZMQ.CHARSET));
+            LOGGER.info("Verbinde mit Verkäufer auf Adresse " + sellerAddress + " für Produkt " + request.productId);
 
-            if (!sent) {
-                return new ProductResponse(
-                        request.orderId,
-                        request.productId,
-                        false,
-                        "Konnte Anfrage nicht an Verkäufer senden"
-                );
-            }
+            String serializedRequest = MessageSerializer.serialize(request);
+            socket.send(serializedRequest.getBytes(ZMQ.CHARSET));
 
             byte[] reply = socket.recv();
             if (reply == null) {
-                return new ProductResponse(
-                        request.orderId,
-                        request.productId,
-                        false,
-                        "Timeout bei der Verkäuferanfrage"
-                );
+                return new ProductResponse(request.orderId, request.productId, false, "Timeout bei der Verkäuferanfrage");
             }
 
             String response = new String(reply, ZMQ.CHARSET);
             if ("ERROR".equals(response)) {
-                return new ProductResponse(
-                        request.orderId,
-                        request.productId,
-                        false,
-                        "Fehler bei der Verarbeitung durch den Verkäufer"
-                );
+                return new ProductResponse(request.orderId, request.productId, false, "Fehler bei der Verarbeitung durch den Verkäufer");
             }
 
-            try {
-                return MessageSerializer.deserializeResponse(response);
-            } catch (IllegalArgumentException e) {
-                LOGGER.warning("Ungültige Antwort vom Verkäufer erhalten: " + response);
-                return new ProductResponse(
-                        request.orderId,
-                        request.productId,
-                        false,
-                        "Ungültiges Antwortformat vom Verkäufer"
-                );
-            }
+            return MessageSerializer.deserializeResponse(response);
         }
     }
 
     private ProductResponse tryAllSellers(ProductRequest request) {
-        List<String> triedAddresses = new ArrayList<>();
-        ProductResponse lastResponse = new ProductResponse(
-                request.orderId,
-                request.productId,
-                false,
-                "Kein Verkäufer konnte das Produkt liefern"
-        ); // Default-Response
+        Set<String> triedAddresses = new HashSet<>();
 
-        for (int attempt = 0; attempt < MAX_RETRY_ATTEMPTS; attempt++) {
+        for (int attempt = 0; attempt < MAX_RETRY_ATTEMPTS && triedAddresses.size() < sellerAddresses.size(); attempt++) {
             String sellerAddress = getRandomSellerAddress();
-            while (triedAddresses.contains(sellerAddress) && triedAddresses.size() < sellerAddresses.size()) {
-                sellerAddress = getRandomSellerAddress();
-            }
-
             if (triedAddresses.contains(sellerAddress)) {
-                break;
+                attempt--; // Dieser Versuch zählt nicht
+                continue;
             }
-
             triedAddresses.add(sellerAddress);
-            lastResponse = forwardOrderToSeller(request, sellerAddress);
+            ProductResponse response = forwardOrderToSeller(request, sellerAddress);
 
-            if (lastResponse.success) {
-                return lastResponse;
+            if (response.success) {
+                return response;
             }
         }
-
-        return lastResponse;
+        return new ProductResponse(request.orderId, request.productId, false, "Kein Verkäufer konnte das Produkt liefern");
     }
 
     public void start() {
-        if (sellerAddresses.isEmpty()) {
-            LOGGER.severe("Keine Verkäufer-Adressen konfiguriert. Marktplatz wird nicht gestartet.");
-            return;
-        }
-
-        LOGGER.info(String.format("Marktplatz %s startet - Bind-Adresse: %s, Verfügbare Verkäufer: [%s]",
-                name, bindAddress, String.join(", ", sellerAddresses)));
+        LOGGER.info("Marktplatz " + name + " startet - Bind-Adresse: " + bindAddress + ", Verfügbare Verkäufer: " + sellerAddresses);
 
         try (ZContext context = new ZContext()) {
             ZMQ.Socket socket = context.createSocket(SocketType.PULL);
             socket.bind(bindAddress);
-            socket.setReceiveTimeOut(1000); // 1 Sekunde Timeout für sauberes Beenden
+            socket.setReceiveTimeOut(1000);
 
             while (isRunning && !Thread.currentThread().isInterrupted()) {
-                try {
-                    String message = socket.recvStr();
-                    if (message != null) {
-                        processOrder(message);
-                    }
-                                    } catch (Exception e) {
-                    if (isRunning) { // Nur loggen wenn nicht beim Shutdown
-                        LOGGER.log(Level.SEVERE, "Fehler beim Empfangen der Nachricht", e);
-                    }
+                String message = socket.recvStr();
+                if (message != null) {
+                    processOrder(message);
                 }
             }
         }
@@ -183,172 +97,96 @@ public class MarketplaceInstance {
     private void processOrder(String message) {
         try {
             Order order = MessageSerializer.deserializeOrder(message);
+            LOGGER.info("════ ORDER EMPFANGEN ════ " + name + " | ID: " + order.orderId() + " | Produkte: " + order.productIds());
 
-            LOGGER.info(String.format("Neue Bestellung bei Marktplatz %s: Bestellnummer=%s, Produkte=[%s]",
-                    name, order.getOrderId(), String.join(", ", order.getProductIds())));
-
-            // SAGA: Sammle alle Reservierungen für möglichen Rollback
             List<ProductResponse> successfulReservations = new ArrayList<>();
             Map<String, ProductResponse> allResponses = new HashMap<>();
             boolean allSuccessful = true;
 
             // Phase 1: Versuche alle Produkte zu reservieren
-            for (String productId : order.getProductIds()) {
-                ProductRequest request = new ProductRequest(
-                        order.getOrderId(),
-                        productId,
-                        "order"
-                );
-
+            for (String productId : order.productIds()) {
+                ProductRequest request = new ProductRequest(order.orderId(), productId, "order");
                 ProductResponse response = tryAllSellers(request);
                 allResponses.put(productId, response);
 
                 if (response.success) {
                     successfulReservations.add(response);
-                    LOGGER.info(String.format("✓ Produkt %s erfolgreich reserviert", productId));
+                    LOGGER.info("✓ Produkt " + productId + " erfolgreich reserviert");
                 } else {
                     allSuccessful = false;
-                    LOGGER.warning(String.format("✗ Produkt %s konnte nicht reserviert werden", productId));
+                    LOGGER.warning("✗ Produkt " + productId + " konnte nicht reserviert werden");
                 }
             }
 
-            // Phase 2: SAGA Entscheidung - Commit oder Rollback
+            // Phase 2: SAGA Entscheidung
             if (allSuccessful) {
-                // Alle erfolgreich - Transaktion abschließen
-                LOGGER.info(String.format("SAGA COMMIT - Bestellung %s: Alle %d Produkte erfolgreich reserviert, Transaktion bestätigt",
-                        order.getOrderId(), order.getProductIds().size()));
-
+                LOGGER.info("SAGA COMMIT - Bestellung " + order.orderId() + ": Alle " + order.productIds().size() + " Produkte erfolgreich reserviert");
             } else {
-                // Mindestens ein Fehler - ROLLBACK aller erfolgreichen Reservierungen
-                LOGGER.warning(String.format("SAGA ROLLBACK - Bestellung %s: Nicht alle Produkte verfügbar, storniere %d erfolgreiche Reservierungen",
-                        order.getOrderId(), successfulReservations.size()));
+                LOGGER.warning("SAGA ROLLBACK - Bestellung " + order.orderId() + ": Storniere " + successfulReservations.size() + " erfolgreiche Reservierungen");
 
-                // Compensating Transaction: Storniere alle erfolgreichen Reservierungen
                 for (ProductResponse successfulRes : successfulReservations) {
-                    performRollback(order.getOrderId(), successfulRes);
+                    performRollback(order.orderId(), successfulRes);
                 }
             }
 
-            // Finale Zusammenfassung
             logOrderSummary(order, allResponses, allSuccessful);
-
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Fehler bei der Verarbeitung der Bestellung", e);
         }
     }
 
     private void performRollback(String orderId, ProductResponse reservationToCancel) {
-        LOGGER.info(String.format("Storniere Reservierung für Produkt %s...",
-                reservationToCancel.productId));
+        LOGGER.info("Storniere Reservierung für Produkt " + reservationToCancel.productId);
 
-        // Finde den Seller, der das Produkt reserviert hat
-        String sellerInfo = reservationToCancel.message; // z.B. "Produkt reserviert von Seller1"
-        String sellerAddress = findSellerAddressFromResponse(sellerInfo);
-
+        String sellerAddress = findSellerAddressFromResponse(reservationToCancel.message);
         if (sellerAddress == null) {
-            // Fallback: Versuche bei allen Sellern
-            LOGGER.warning("Seller-Adresse nicht ermittelbar, versuche alle Seller");
             sellerAddress = getRandomSellerAddress();
         }
 
-        // Sende Stornierungsanfrage
-        ProductRequest cancelRequest = new ProductRequest(
-                orderId,
-                reservationToCancel.productId,
-                "cancel"  // Action = cancel für Stornierung
-        );
-
+        ProductRequest cancelRequest = new ProductRequest(orderId, reservationToCancel.productId, "cancel");
         ProductResponse cancelResponse = forwardOrderToSeller(cancelRequest, sellerAddress);
 
         if (cancelResponse.success) {
-            LOGGER.info(String.format("✓ Stornierung erfolgreich für Produkt %s",
-                    reservationToCancel.productId));
+            LOGGER.info("✓ Stornierung erfolgreich für Produkt " + reservationToCancel.productId);
         } else {
-            LOGGER.severe(String.format("✗ FEHLER: Stornierung fehlgeschlagen für Produkt %s",
-                    reservationToCancel.productId));
+            LOGGER.severe("✗ FEHLER: Stornierung fehlgeschlagen für Produkt " + reservationToCancel.productId);
         }
     }
 
     private String findSellerAddressFromResponse(String responseMessage) {
-        // Extrahiere Seller-Nummer aus "Produkt reserviert von SellerX"
         if (responseMessage != null && responseMessage.contains("Seller")) {
             try {
                 String sellerPart = responseMessage.substring(responseMessage.lastIndexOf("Seller"));
-                String sellerNum = sellerPart.substring(6, 7); // Extrahiere Nummer
-                int port = 5554 + Integer.parseInt(sellerNum); // Seller1=5555, Seller2=5556, etc.
+                int sellerNum = Character.getNumericValue(sellerPart.charAt(6));
+                int port = 5554 + sellerNum;
                 return "tcp://localhost:" + port;
             } catch (Exception e) {
-                LOGGER.warning("Konnte Seller-Adresse nicht extrahieren: " + e.getMessage());
+                return null;
             }
         }
         return null;
     }
 
     private void logOrderSummary(Order order, Map<String, ProductResponse> responses, boolean success) {
-        String status = success ? "ERFOLGREICH (COMMITTED)" : "FEHLGESCHLAGEN (ROLLED BACK)";
         long successCount = responses.values().stream().filter(r -> r.success).count();
-
-        LOGGER.info(String.format("SAGA Zusammenfassung - Bestellung %s: Status=%s, Produkte reserviert=%d/%d, Ergebnis=%s",
-                order.getOrderId(),
-                status,
-                successCount,
-                responses.size(),
-                success ? "Kunde erhält ALLE Produkte" : "Kunde erhält KEINE Produkte"
-        ));
+        LOGGER.info("SAGA Zusammenfassung - Bestellung " + order.orderId() + ": Status=" +
+                (success ? "ERFOLGREICH" : "FEHLGESCHLAGEN") + ", Produkte reserviert=" +
+                successCount + "/" + responses.size());
     }
 
     public void stop() {
         isRunning = false;
-        LOGGER.info(String.format("Stoppe Marktplatz %s...", name));
-    }
-
-    private static void printUsageAndExit() {
-        System.err.println("Verwendung: MarketplaceInstance <Name> <BindAddress> <SellerAddress1> [SellerAddress2 ...]");
-        System.err.println();
-        System.err.println("Beispiel:");
-        System.err.println("  java -cp . com.marketplace.MarketplaceInstance MarketA tcp://*:6666 tcp://localhost:5555 tcp://localhost:5556");
-        System.err.println();
-        System.err.println("Parameter:");
-        System.err.println("  Name          - Name des Marktplatzes (z.B. MarketA)");
-        System.err.println("  BindAddress   - Adresse zum Binden (z.B. tcp://*:6666)");
-        System.err.println("  SellerAddress - Adressen der Verkäufer (z.B. tcp://localhost:5555)");
-        System.err.println();
-        System.err.println("Hinweis: Starten Sie zuerst die Seller-Instanzen, bevor Sie den Marketplace starten!");
-        System.exit(1);
     }
 
     public static void main(String[] args) {
         if (args.length < 3) {
-            printUsageAndExit();
+            System.err.println("Usage: MarketplaceInstance <Name> <BindAddress> <SellerAddress1> [SellerAddress2] ...");
+            System.exit(1);
         }
 
         String name = args[0];
         String bindAddress = args[1];
         List<String> sellerAddresses = Arrays.asList(Arrays.copyOfRange(args, 2, args.length));
-
-        // Validierung der Eingaben
-        if (name.trim().isEmpty()) {
-            System.err.println("Fehler: Name darf nicht leer sein!");
-            printUsageAndExit();
-        }
-
-        if (!bindAddress.startsWith("tcp://")) {
-            System.err.println("Fehler: BindAddress muss mit 'tcp://' beginnen!");
-            printUsageAndExit();
-        }
-
-        for (String sellerAddr : sellerAddresses) {
-            if (!sellerAddr.startsWith("tcp://")) {
-                System.err.println("Fehler: Alle Seller-Adressen müssen mit 'tcp://' beginnen!");
-                printUsageAndExit();
-            }
-        }
-
-        System.out.println("Starte Marktplatz mit folgenden Parametern:");
-        System.out.println("  Name: " + name);
-        System.out.println("  Bind-Adresse: " + bindAddress);
-        System.out.println("  Seller-Adressen: " + String.join(", ", sellerAddresses));
-        System.out.println();
 
         MarketplaceInstance marketplace = new MarketplaceInstance(name, bindAddress, sellerAddresses);
         Runtime.getRuntime().addShutdownHook(new Thread(marketplace::stop));

@@ -27,8 +27,8 @@ public class MessageSerializer {
 
     public static String serializeOrder(Order order) {
         return String.join(FIELD_SEPARATOR,
-                order.getOrderId(),
-                String.join(LIST_SEPARATOR, order.getProductIds())
+                order.orderId(),
+                String.join(LIST_SEPARATOR, order.productIds())
         );
     }
 

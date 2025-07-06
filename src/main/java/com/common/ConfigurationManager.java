@@ -21,10 +21,17 @@ public class ConfigurationManager {
         }
     }
 
-
     // Hilfsmethode für normalverteilte Zufallszahlen
     public static long getNormalDistributionValue(double mean, double stddev) {
         return Math.max(0, Math.round(random.nextGaussian() * stddev + mean));
+    }
+
+    // Order Generator Konfiguration
+    public static long getNextOrderDelay() {
+        return getNormalDistributionValue(
+                getLongProperty("order.arrival.mean.delay.ms"),
+                getLongProperty("order.arrival.stddev.ms")
+        );
     }
 
     // Seller Processing Konfiguration
@@ -52,6 +59,7 @@ public class ConfigurationManager {
         return random.nextDouble() * 100 < getDoubleProperty("seller.probability.no.stock");
     }
 
+    // Stock Konfiguration
     public static long getRefreshInterval() {
         return getNormalDistributionValue(
                 getLongProperty("seller.refresh.interval.mean.ms"),
@@ -59,16 +67,12 @@ public class ConfigurationManager {
         );
     }
 
-    // Hilfsmethoden
-    private static long getLongProperty(String key) {
+    // Generische Hilfsmethoden - öffentlich für flexible Nutzung
+    public static long getLongProperty(String key) {
         return Long.parseLong(properties.getProperty(key));
     }
 
-    private static double getDoubleProperty(String key) {
+    public static double getDoubleProperty(String key) {
         return Double.parseDouble(properties.getProperty(key));
-    }
-
-    private static int getIntProperty(String key) {
-        return Integer.parseInt(properties.getProperty(key));
     }
 }
