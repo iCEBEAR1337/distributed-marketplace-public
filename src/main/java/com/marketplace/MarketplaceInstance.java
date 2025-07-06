@@ -66,7 +66,7 @@ public class MarketplaceInstance {
 
     private ProductResponse forwardOrderToSeller(ProductRequest request, String sellerAddress) {
         try (ZContext context = new ZContext()) {
-            ZMQ.Socket socket = context.createSocket(ZMQ.REQ);
+            ZMQ.Socket socket = context.createSocket(SocketType.REQ);
             socket.setSendTimeOut(TIMEOUT_MS);
             socket.setReceiveTimeOut(TIMEOUT_MS);
 
@@ -123,7 +123,12 @@ public class MarketplaceInstance {
 
     private ProductResponse tryAllSellers(ProductRequest request) {
         List<String> triedAddresses = new ArrayList<>();
-        ProductResponse lastResponse = null;
+        ProductResponse lastResponse = new ProductResponse(
+                request.orderId,
+                request.productId,
+                false,
+                "Kein Verkäufer konnte das Produkt liefern"
+        ); // Default-Response
 
         for (int attempt = 0; attempt < MAX_RETRY_ATTEMPTS; attempt++) {
             String sellerAddress = getRandomSellerAddress();
@@ -132,7 +137,7 @@ public class MarketplaceInstance {
             }
 
             if (triedAddresses.contains(sellerAddress)) {
-                break; // Alle Verkäufer wurden bereits probiert
+                break;
             }
 
             triedAddresses.add(sellerAddress);
@@ -143,12 +148,7 @@ public class MarketplaceInstance {
             }
         }
 
-        return lastResponse != null ? lastResponse : new ProductResponse(
-                request.orderId,
-                request.productId,
-                false,
-                "Kein Verkäufer konnte das Produkt liefern"
-        );
+        return lastResponse;
     }
 
     public void start() {
@@ -163,16 +163,18 @@ public class MarketplaceInstance {
         try (ZContext context = new ZContext()) {
             ZMQ.Socket socket = context.createSocket(SocketType.PULL);
             socket.bind(bindAddress);
+            socket.setReceiveTimeOut(1000); // 1 Sekunde Timeout für sauberes Beenden
 
             while (isRunning && !Thread.currentThread().isInterrupted()) {
                 try {
-                    String message = socket.recvStr(ZMQ.DONTWAIT);
+                    String message = socket.recvStr();
                     if (message != null) {
                         processOrder(message);
                     }
-                    Thread.sleep(100);
-                } catch (Exception e) {
-                    LOGGER.log(Level.SEVERE, "Fehler beim Empfangen der Nachricht", e);
+                                    } catch (Exception e) {
+                    if (isRunning) { // Nur loggen wenn nicht beim Shutdown
+                        LOGGER.log(Level.SEVERE, "Fehler beim Empfangen der Nachricht", e);
+                    }
                 }
             }
         }
@@ -181,10 +183,6 @@ public class MarketplaceInstance {
     private void processOrder(String message) {
         try {
             Order order = MessageSerializer.deserializeOrder(message);
-            if (order == null) {
-                LOGGER.warning("Ungültige Bestellung empfangen: " + message);
-                return;
-            }
 
             LOGGER.info(String.format("Neue Bestellung bei Marktplatz %s: Bestellnummer=%s, Produkte=[%s]",
                     name, order.getOrderId(), String.join(", ", order.getProductIds())));
