@@ -5,11 +5,10 @@ import java.io.InputStream;
 import java.util.Properties;
 import java.util.Random;
 
-import static com.test.TestScenarioRunner.LOGGER;
-
 /**
- * Zentrale Konfigurationsverwaltung für das Distributed Marketplace System
- * Lädt Konfigurationswerte aus config.properties und stellt Methoden für normalverteilte Zufallswerte und Wahrscheinlichkeitsprüfungen bereit
+ * Zentrale Konfigurationsverwaltung für das Distributed Marketplace System.
+ * Lädt Konfigurationswerte aus config.properties und stellt Methoden für
+ * normalverteilte Zufallswerte und Wahrscheinlichkeitsprüfungen bereit.
  */
 public class ConfigurationManager {
     private static final Properties properties = new Properties();
@@ -132,23 +131,5 @@ public class ConfigurationManager {
      */
     public static double getDoubleProperty(String key) {
         return Double.parseDouble(properties.getProperty(key));
-    }
-
-   /**
-     * Lädt eine alternative Konfigurationsdatei für Tests.
-     * @param configPath Pfad zur Test-Konfiguration
-     */
-    public static void loadTestConfig(String configPath) {
-        properties.clear(); // Lösche aktuelle Config
-        try (InputStream input = ConfigurationManager.class.getClassLoader()
-                .getResourceAsStream(configPath)) {
-            if (input == null) {
-                throw new RuntimeException("Test-Konfigurationsdatei nicht gefunden: " + configPath);
-            }
-            properties.load(input);
-            LOGGER.info("Test-Konfiguration geladen: " + configPath);
-        } catch (IOException e) {
-            throw new RuntimeException("Konnte Test-Konfiguration nicht laden", e);
-        }
     }
 }
