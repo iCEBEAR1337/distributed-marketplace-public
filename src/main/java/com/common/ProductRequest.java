@@ -6,8 +6,8 @@ public class ProductRequest {
     public String action;
 
     /**
-     * Datenklasse für Anfragen zwischen Marketplace und Seller.
-     * Repräsentiert eine einzelne Produktanfrage innerhalb einer Order.
+     * Datenklasse für Anfragen zwischen Marketplace und Seller
+     * Repräsentiert eine einzelne Produktanfrage innerhalb einer Order
      * Wird verwendet für:
      * - Reservierungsanfragen (action = "order")
      * - Stornierungsanfragen (action = "cancel")

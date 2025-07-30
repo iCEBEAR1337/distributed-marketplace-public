@@ -5,17 +5,16 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Diese Klasse macht aus Java-Objekten Text und umgekehrt.
- * Wir brauchen das, weil wir über das Netzwerk nur Text schicken können.
+ * Diese Klasse macht aus Java-Objekten Text und umgekehrt
+ * Wir brauchen das, weil wir über das Netzwerk nur Text schicken können
  */
 public class MessageSerializer {
     private static final String FIELD_SEPARATOR = "|||";
     private static final String LIST_SEPARATOR = ";;;";
 
     /**
-     * Serialisiert eine ProductRequest in einen String für die Übertragung.
+     * Serialisiert eine ProductRequest in einen String für die Übertragung
      * Format: orderId|||productId|||action
-     *
      * @param request Die zu serialisierende Anfrage
      * @return Serialisierter String
      */
@@ -28,9 +27,8 @@ public class MessageSerializer {
     }
 
     /**
-     * Serialisiert eine ProductResponse in einen String für die Übertragung.
+     * Serialisiert eine ProductResponse in einen String für die Übertragung
      * Format: orderId|||productId|||success|||message
-     *
      * @param response Die zu serialisierende Antwort
      * @return Serialisierter String
      */
@@ -44,9 +42,8 @@ public class MessageSerializer {
     }
 
     /**
-     * Serialisiert eine Order in einen String für die Übertragung.
+     * Serialisiert eine Order in einen String für die Übertragung
      * Format: orderId|||productId1;;;productId2;;;productId3
-     *
      * @param order Die zu serialisierende Bestellung
      * @return Serialisierter String
      */
@@ -58,9 +55,8 @@ public class MessageSerializer {
     }
 
     /**
-     * Deserialisiert einen String zurück in ein Order-Objekt.
+     * Deserialisiert einen String zurück in ein Order-Objekt
      * Erwartet Format: orderId|||productId1;;;productId2;;;productId3
-     *
      * @param data Der empfangene String
      * @return Deserialisierte Order
      * @throws IllegalArgumentException bei ungültigem Format
@@ -82,9 +78,8 @@ public class MessageSerializer {
     }
 
     /**
-     * Deserialisiert einen String zurück in ein ProductRequest-Objekt.
+     * Deserialisiert einen String zurück in ein ProductRequest-Objekt
      * Erwartet Format: orderId|||productId|||action
-     *
      * @param data Der empfangene String
      * @return Deserialisierte ProductRequest
      * @throws IllegalArgumentException bei ungültigem Format
@@ -98,9 +93,8 @@ public class MessageSerializer {
     }
 
     /**
-     * Deserialisiert einen String zurück in ein ProductResponse-Objekt.
+     * Deserialisiert einen String zurück in ein ProductResponse-Objekt
      * Erwartet Format: orderId|||productId|||success|||message
-     *
      * @param data Der empfangene String
      * @return Deserialisierte ProductResponse
      * @throws IllegalArgumentException bei ungültigem Format

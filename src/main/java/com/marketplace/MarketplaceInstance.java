@@ -12,8 +12,8 @@ import java.util.*;
 import java.util.logging.*;
 
 /**
- * Marketplace-Instanz im verteilten System.
- * Empfängt Orders vom Generator und koordiniert die Produktreservierungen bei verschiedenen Sellers.
+ * Marketplace-Instanz im verteilten System
+ * Empfängt Orders vom Generator und koordiniert die Produktreservierungen bei verschiedenen Sellers
  * Implementiert das SAGA-Pattern für verteilte Transaktionen:
  * - Entweder werden ALLE Produkte erfolgreich reserviert
  * - Oder es wird ein kompletter Rollback durchgeführt
@@ -36,9 +36,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Wählt zufällig eine Seller-Adresse aus der Liste.
-     * Wird für Load-Balancing zwischen Sellers verwendet.
-     *
+     * Wählt zufällig eine Seller-Adresse aus der Liste
+     * Wird für Load-Balancing zwischen Sellers verwendet
      * @return Zufällige Seller-Adresse
      */
     private String getRandomSellerAddress() {
@@ -46,8 +45,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Sendet eine Produktanfrage an einen spezifischen Seller.
-     * Verwendet REQ-REP Pattern für synchrone Kommunikation.
+     * Sendet eine Produktanfrage an einen spezifischen Seller
+     * Verwendet REQ-REP Pattern für synchrone Kommunikation
      * @param request Die Produktanfrage
      * @param sellerAddress Zieladresse des Sellers
      * @return Antwort des Sellers oder Fehler-Response
@@ -78,9 +77,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Versucht eine Produktanfrage bei verschiedenen Sellers.
-     * Implementiert Retry-Logik mit verschiedenen Sellers bei Fehlschlägen.
-     *
+     * Versucht eine Produktanfrage bei verschiedenen Sellers
+     * Implementiert Retry-Logik mit verschiedenen Sellers bei Fehlschlägen
      * @param request Die Produktanfrage
      * @return Erfolgreiche Response oder finale Fehlermeldung
      */
@@ -104,8 +102,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Hauptschleife des Marketplace.
-     * Empfängt Orders und verarbeitet sie asynchron.
+     * Hauptschleife des Marketplace
+     * Empfängt Orders und verarbeitet sie asynchron
      */
     public void start() {
         LOGGER.info("Marktplatz " + name + " startet - Bind-Adresse: " + bindAddress + ", Verfügbare Verkäufer: " + sellerAddresses);
@@ -125,9 +123,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Verarbeitet eine empfangene Order.
-     * Implementiert das SAGA-Pattern für atomare Transaktionen.
-     *
+     * Verarbeitet eine empfangene Order
+     * Implementiert das SAGA-Pattern für atomare Transaktionen
      * @param message Serialisierte Order-Nachricht
      */
     private void processOrder(String message) {
@@ -171,9 +168,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Führt Rollback einer erfolgreichen Reservierung durch.
-     * Teil des SAGA-Patterns für Compensating Transactions.
-     *
+     * Führt Rollback einer erfolgreichen Reservierung durch
+     * Teil des SAGA-Patterns für Compensating Transactions
      * @param orderId ID der Bestellung
      * @param reservationToCancel Zu stornierende Reservierung
      */
@@ -196,8 +192,8 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Extrahiert Seller-Adresse aus der Response-Nachricht.
-     * Nutzt das Format "Produkt reserviert von SellerX".
+     * Extrahiert Seller-Adresse aus der Response-Nachricht
+     * Nutzt das Format "Produkt reserviert von SellerX"
      * @param responseMessage Nachricht vom Seller
      * @return Seller-Adresse oder null
      */
@@ -216,7 +212,7 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Loggt eine Zusammenfassung der Order-Verarbeitung.
+     * Loggt eine Zusammenfassung der Order-Verarbeitung
      * @param order Verarbeitete Order
      * @param responses Alle Produkt-Responses
      * @param success Ob die Transaktion erfolgreich war
@@ -229,7 +225,7 @@ public class MarketplaceInstance {
     }
 
     /**
-     * Stoppt den Marketplace sauber.
+     * Stoppt den Marketplace sauber
      */
     public void stop() {
         isRunning = false;

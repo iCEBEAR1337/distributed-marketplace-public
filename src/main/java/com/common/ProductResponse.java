@@ -1,10 +1,9 @@
 package com.common;
 
 /**
- * Record-Klasse für Antworten von Sellers an den Marketplace.
- * Repräsentiert das Ergebnis einer Produktanfrage.
- * Records sind automatisch unveränderlich und thread-sicher,
- * perfekt für die verteilte Umgebung.
+ * Record-Klasse für Antworten von Sellers an den Marketplace
+ * Repräsentiert das Ergebnis einer Produktanfrage
+ * Records sind automatisch unveränderlich und thread-sicher
  */
 public record ProductResponse(String orderId, String productId, boolean success, String message) {
 

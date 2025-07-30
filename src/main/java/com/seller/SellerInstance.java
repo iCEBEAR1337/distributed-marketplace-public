@@ -10,12 +10,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.*;
 
 /**
- * Seller-Instanz im verteilten Marketplace-System.
- * Verwaltet einen Produktbestand und bearbeitet Reservierungs- und
- * Stornierungsanfragen vom Marketplace.
- * <p>
- * Simuliert verschiedene Fehlerszenarien basierend auf Konfiguration
- * für realistische Tests des verteilten Systems.
+ * Seller-Instanz im verteilten Marketplace-System
+ * Verwaltet einen Produktbestand und bearbeitet Reservierungs- und Stornierungsanfragen vom Marketplace
+ * Simuliert verschiedene Fehlerszenarien basierend auf Konfiguration für realistische Tests des verteilten Systems
  */
 public class SellerInstance {
     private static final Logger LOGGER = Logger.getLogger(SellerInstance.class.getName());
@@ -29,9 +26,8 @@ public class SellerInstance {
     private volatile boolean isRunning = true;
 
     /**
-     * Konstruktor initialisiert Seller mit ID und Port.
-     * Startet automatisch die Bestandsverwaltung.
-     *
+     * Konstruktor initialisiert Seller mit ID und Port
+     * Startet automatisch die Bestandsverwaltung
      * @param sellerId Eindeutige ID des Sellers (z.B. "Seller1")
      * @param port     Port für eingehende Verbindungen
      */
@@ -44,8 +40,8 @@ public class SellerInstance {
     }
 
     /**
-     * Initialisiert den Produktbestand mit Startwerten.
-     * Jedes Produkt beginnt mit Bestand 1.
+     * Initialisiert den Produktbestand mit Startwerten
+     * Jedes Produkt beginnt mit Bestand 1
      */
     private void initInventory() {
         inventory.put("apple", 1);
@@ -57,8 +53,7 @@ public class SellerInstance {
     }
 
     /**
-     * Formatiert den aktuellen Bestand für Logging.
-     *
+     * Formatiert den aktuellen Bestand für Logging
      * @return String-Darstellung des Bestands
      */
     private String formatInventory() {
@@ -69,8 +64,8 @@ public class SellerInstance {
     }
 
     /**
-     * Startet Timer für periodische Bestandsauffüllung.
-     * Intervall wird aus Konfiguration gelesen.
+     * Startet Timer für periodische Bestandsauffüllung
+     * Intervall wird aus Konfiguration gelesen
      */
     private void startInventoryRefresher() {
         inventoryTimer.scheduleAtFixedRate(new TimerTask() {
@@ -82,8 +77,8 @@ public class SellerInstance {
     }
 
     /**
-     * Füllt zufällig 1-3 Produkte auf.
-     * Simuliert realistische Warennachlieferung.
+     * Füllt zufällig 1-3 Produkte auf
+     * Simuliert realistische Warennachlieferung
      */
     private void refreshInventory() {
         List<String> products = new ArrayList<>(inventory.keySet());
@@ -105,8 +100,8 @@ public class SellerInstance {
     }
 
     /**
-     * Hauptschleife des Sellers.
-     * Wartet auf eingehende Anfragen und verarbeitet diese.
+     * Hauptschleife des Sellers
+     * Wartet auf eingehende Anfragen und verarbeitet diese
      */
     public void start() {
         LOGGER.info("Verkäufer " + sellerId + " startet auf Port " + port);
@@ -143,8 +138,7 @@ public class SellerInstance {
     }
 
     /**
-     * Loggt eingehende Anfragen für Debugging.
-     *
+     * Loggt eingehende Anfragen für Debugging
      * @param request Empfangene Anfrage
      */
     private void logRequest(ProductRequest request) {
@@ -152,7 +146,7 @@ public class SellerInstance {
     }
 
     /**
-     * Loggt ausgehende Antworten für Debugging.
+     * Loggt ausgehende Antworten für Debugging
      *
      * @param response Gesendete Antwort
      */
@@ -163,9 +157,8 @@ public class SellerInstance {
     }
 
     /**
-     * Verarbeitet eine Produktanfrage mit Fehlersimulation.
-     * Simuliert verschiedene Fehlerszenarien basierend auf Konfiguration.
-     *
+     * Verarbeitet eine Produktanfrage mit Fehlersimulation
+     * Simuliert verschiedene Fehlerszenarien basierend auf Konfiguration
      * @param request Zu verarbeitende Anfrage
      * @return Response oder null bei simuliertem Fehler
      */
@@ -195,25 +188,24 @@ public class SellerInstance {
             LOGGER.warning("SIMULIERTER FEHLER: Keine Bestätigung von Verkäufer " + sellerId);
             return null;
         }
-
         return response;
     }
 
     /**
-     * Verarbeitet eine Stornierungsanfrage.
-     * Erhöht den Bestand des stornierten Produkts.
+     * Verarbeitet eine Stornierungsanfrage
+     * Erhöht den Bestand des stornierten Produkts
      * @param request Stornierungsanfrage
      * @return Erfolgreiche Response
      */
     private ProductResponse handleCancellation(ProductRequest request) {
-        inventory.computeIfPresent(request.productId, (k, v) -> v + 1);  // Erhöhe Bestand um 1 wenn Produkt existiert
+        inventory.computeIfPresent(request.productId, (k, v) -> v + 1);  // Erhöhe Bestand um 1, wenn Produkt existiert
         LOGGER.info("Stornierung für Produkt " + request.productId + " verarbeitet");
         return new ProductResponse(request.orderId, request.productId, true, "Reservierung storniert");
     }
 
     /**
-     * Verarbeitet eine Reservierungsanfrage.
-     * Prüft Bestand und simuliert ggf. technische Fehler.
+     * Verarbeitet eine Reservierungsanfrage
+     * Prüft Bestand und simuliert ggf. technische Fehler
      * @param request Reservierungsanfrage
      * @return Response mit Erfolg oder Fehlermeldung
      */
@@ -236,8 +228,8 @@ public class SellerInstance {
     }
 
     /**
-     * Stoppt den Seller sauber.
-     * Beendet Timer und Hauptschleife.
+     * Stoppt den Seller sauber
+     * Beendet Timer und Hauptschleife
      */
     public void stop() {
         isRunning = false;
