@@ -1,36 +1,31 @@
 package com.common;
 
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Diese Klasse macht aus Java-Objekten Text und umgekehrt
- * Wir brauchen das, weil wir über das Netzwerk nur Text schicken können
+ * Serialisierung für Nachrichten mit Produktmengen
  */
 public class MessageSerializer {
     private static final String FIELD_SEPARATOR = "|||";
     private static final String LIST_SEPARATOR = ";;;";
+    private static final String QUANTITY_SEPARATOR = ":";
 
     /**
-     * Serialisiert eine ProductRequest in einen String für die Übertragung
-     * Format: orderId|||productId|||action
-     * @param request Die zu serialisierende Anfrage
-     * @return Serialisierter String
+     * Serialisiert eine ProductRequest mit Menge
+     * Format: orderId|||productId|||action|||quantity
      */
     public static String serialize(ProductRequest request) {
         return String.join(FIELD_SEPARATOR,
                 request.orderId,
                 request.productId,
-                request.action
+                request.action,
+                String.valueOf(request.quantity)
         );
     }
 
     /**
-     * Serialisiert eine ProductResponse in einen String für die Übertragung
-     * Format: orderId|||productId|||success|||message
-     * @param response Die zu serialisierende Antwort
-     * @return Serialisierter String
+     * Serialisiert eine ProductResponse
      */
     public static String serialize(ProductResponse response) {
         return String.join(FIELD_SEPARATOR,
@@ -42,24 +37,43 @@ public class MessageSerializer {
     }
 
     /**
-     * Serialisiert eine Order in einen String für die Übertragung
-     * Format: orderId|||productId1;;;productId2;;;productId3
-     * @param order Die zu serialisierende Bestellung
-     * @return Serialisierter String
+     * Serialisiert eine Order mit Produktmengen
+     * Format: orderId|||product1:quantity1;;;product2:quantity2;;;product3:quantity3
+     * Beispiel: order-5|||apple:2;;;banana:1;;;socks:3
      */
     public static String serializeOrder(Order order) {
+        List<String> productEntries = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : order.productQuantities().entrySet()) {
+            productEntries.add(entry.getKey() + QUANTITY_SEPARATOR + entry.getValue());
+        }
+
         return String.join(FIELD_SEPARATOR,
                 order.orderId(),
-                String.join(LIST_SEPARATOR, order.productIds())
+                String.join(LIST_SEPARATOR, productEntries)
         );
     }
 
     /**
-     * Deserialisiert einen String zurück in ein Order-Objekt
-     * Erwartet Format: orderId|||productId1;;;productId2;;;productId3
-     * @param data Der empfangene String
-     * @return Deserialisierte Order
-     * @throws IllegalArgumentException bei ungültigem Format
+     * Serialisiert ein OrderResult (unverändert - verwendet String-Listen)
+     */
+    public static String serializeOrderResult(OrderResult result) {
+        String successfulProducts = result.successfulProducts().isEmpty() ? "" :
+                String.join(LIST_SEPARATOR, result.successfulProducts());
+        String failedProducts = result.failedProducts().isEmpty() ? "" :
+                String.join(LIST_SEPARATOR, result.failedProducts());
+
+        return String.join(FIELD_SEPARATOR,
+                result.orderId(),
+                String.valueOf(result.success()),
+                result.message(),
+                successfulProducts,
+                failedProducts
+        );
+    }
+
+    /**
+     * Deserialisiert eine Order mit Produktmengen
+     * Format: orderId|||product1:quantity1;;;product2:quantity2
      */
     public static Order deserializeOrder(String data) {
         try {
@@ -69,35 +83,75 @@ public class MessageSerializer {
             }
 
             String orderId = parts[0];
-            List<String> productIds = Arrays.asList(parts[1].split(Pattern.quote(LIST_SEPARATOR)));
+            Map<String, Integer> productQuantities = new HashMap<>();
 
-            return new Order(orderId, productIds);
+            if (!parts[1].isEmpty()) {
+                String[] productEntries = parts[1].split(Pattern.quote(LIST_SEPARATOR));
+                for (String entry : productEntries) {
+                    String[] productQuantity = entry.split(Pattern.quote(QUANTITY_SEPARATOR));
+                    if (productQuantity.length == 2) {
+                        String productId = productQuantity[0];
+                        int quantity = Integer.parseInt(productQuantity[1]);
+                        productQuantities.put(productId, quantity);
+                    }
+                }
+            }
+
+            return new Order(orderId, productQuantities);
         } catch (Exception e) {
             throw new IllegalArgumentException("Fehler beim Deserialisieren der Order: " + e.getMessage());
         }
     }
 
     /**
-     * Deserialisiert einen String zurück in ein ProductRequest-Objekt
-     * Erwartet Format: orderId|||productId|||action
-     * @param data Der empfangene String
-     * @return Deserialisierte ProductRequest
-     * @throws IllegalArgumentException bei ungültigem Format
+     * Deserialisiert ProductRequest mit Menge
+     * Format: orderId|||productId|||action|||quantity
      */
     public static ProductRequest deserializeRequest(String data) {
         String[] parts = data.split(Pattern.quote(FIELD_SEPARATOR));
-        if (parts.length != 3) {
+        if (parts.length == 3) {
+            // Backward-Compatibility: Alte Requests ohne Menge
+            return new ProductRequest(parts[0], parts[1], parts[2], 1);
+        } else if (parts.length == 4) {
+            // Neue Requests mit Menge
+            return new ProductRequest(parts[0], parts[1], parts[2], Integer.parseInt(parts[3]));
+        } else {
             throw new IllegalArgumentException("Ungültiges Request-Format");
         }
-        return new ProductRequest(parts[0], parts[1], parts[2]);
     }
 
     /**
-     * Deserialisiert einen String zurück in ein ProductResponse-Objekt
-     * Erwartet Format: orderId|||productId|||success|||message
-     * @param data Der empfangene String
-     * @return Deserialisierte ProductResponse
-     * @throws IllegalArgumentException bei ungültigem Format
+     * Deserialisiert OrderResult (unverändert)
+     */
+    public static OrderResult deserializeOrderResult(String data) {
+        try {
+            String[] parts = data.split(Pattern.quote(FIELD_SEPARATOR), 5);
+            if (parts.length != 5) {
+                throw new IllegalArgumentException("Ungültiges OrderResult-Format: " + parts.length + " Felder statt 5");
+            }
+
+            String orderId = parts[0];
+            boolean success = Boolean.parseBoolean(parts[1]);
+            String message = parts[2];
+
+            List<String> successfulProducts = new ArrayList<>();
+            if (!parts[3].isEmpty()) {
+                successfulProducts = Arrays.asList(parts[3].split(Pattern.quote(LIST_SEPARATOR)));
+            }
+
+            List<String> failedProducts = new ArrayList<>();
+            if (!parts[4].isEmpty()) {
+                failedProducts = Arrays.asList(parts[4].split(Pattern.quote(LIST_SEPARATOR)));
+            }
+
+            return new OrderResult(orderId, success, message, successfulProducts, failedProducts);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Fehler beim Deserialisieren des OrderResult: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Deserialisiert ProductResponse (unverändert)
      */
     public static ProductResponse deserializeResponse(String data) {
         String[] parts = data.split(Pattern.quote(FIELD_SEPARATOR));
