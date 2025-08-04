@@ -195,7 +195,7 @@ public class OrderGenerator implements AutoCloseable {
      * Jedes Produkt bekommt eine zufällige Menge zwischen 1 und MAX_QUANTITY
      */
     private Order generateRandomOrder() {
-        int numberOfProducts = random.nextInt(MAX_PRODUCTS - MIN_PRODUCTS + 1) + MIN_PRODUCTS;
+        int numberOfProducts = Math.max(MIN_PRODUCTS, Math.min(MAX_PRODUCTS, (int) Math.round(random.nextGaussian() * 0.7 + 2.0))); // 1-3 Produkte, Mittelwert ~2
         Set<String> selectedProducts = new HashSet<>();
 
         // Wähle zufällige Produkte aus
@@ -206,7 +206,7 @@ public class OrderGenerator implements AutoCloseable {
         // Erstelle Map mit Produkten und zufälligen Mengen
         Map<String, Integer> productQuantities = new HashMap<>();
         for (String product : selectedProducts) {
-            int quantity = random.nextInt(MAX_QUANTITY) + 1; // 1-3 Stück
+            int quantity = Math.max(1, Math.min(MAX_QUANTITY, (int) Math.round(random.nextGaussian() * 0.8 + 2.0))); // 1-3 Stück, Mittelwert ~2
             productQuantities.put(product, quantity);
         }
 
