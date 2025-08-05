@@ -201,7 +201,7 @@ public class MarketplaceInstance {
             customerSocket = context.createSocket(SocketType.PUSH);
             customerSocket.connect(customerNotificationAddress);
 
-            LOGGER.info("🚀 " + name + " bereit für parallele Order-Verarbeitung (Thread-Pool: " + THREAD_POOL_SIZE + ")");
+            LOGGER.info(name + " bereit für parallele Order-Verarbeitung (Thread-Pool: " + THREAD_POOL_SIZE + ")");
 
             while (isRunning && !Thread.currentThread().isInterrupted()) {
                 String message = orderSocket.recvStr();
