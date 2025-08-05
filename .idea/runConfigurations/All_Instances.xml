@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="All_Instances" type="CompoundRunConfigurationType">
+    <toRun name="Market1" type="Application" />
+    <toRun name="Market2" type="Application" />
+    <toRun name="OrderGenerator" type="Application" />
+    <toRun name="Seller1" type="Application" />
+    <toRun name="Seller2" type="Application" />
+    <toRun name="Seller3" type="Application" />
+    <toRun name="Seller4" type="Application" />
+    <toRun name="Seller5" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>
